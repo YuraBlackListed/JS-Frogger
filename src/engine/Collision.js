@@ -1,9 +1,9 @@
 /**
- * Collision helpers (generic, no Frogger knowledge)
+ * Collision helpers for axis-aligned rectangles.
  * ---------------------------------------------------------------------------
  * AABB = Axis-Aligned Bounding Box: a rectangle that is never rotated.
  * Two such rectangles overlap if they overlap on BOTH the x axis and y axis.
- * It is cheap, simple, and plenty for a game like Frogger.
+ * It is cheap, simple, and suitable for many 2D games.
  */
 
 /**

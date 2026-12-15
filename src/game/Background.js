@@ -25,6 +25,10 @@ export class Background {
     });
   }
 
+  /**
+   * Draw the pre-rendered tile map.
+   * @param {CanvasRenderingContext2D} ctx
+   */
   render(ctx) {
     ctx.drawImage(this._canvas, 0, 0);
   }

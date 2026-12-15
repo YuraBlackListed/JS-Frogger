@@ -1,10 +1,11 @@
 {
-  "name": "frogger",
+  "name": "JS-Frogger-main",
   "version": "1.0.0",
-  "description": "Classic Frogger in vanilla JavaScript and HTML5 Canvas (engine + game architecture).",
+  "description": "A browser-based Frogger game with a reusable engine/game split",
   "type": "module",
-  "private": true,
   "scripts": {
-    "start": "npx --yes serve ."
-  }
+    "start": "python3 -m http.server 8000",
+    "test": "node --test src/game-menu.test.js"
+  },
+  "private": true
 }

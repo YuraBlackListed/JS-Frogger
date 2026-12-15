@@ -5,12 +5,13 @@
  * not arrived yet. Usage:
  *
  *     const assets = new AssetLoader();
- *     await assets.loadImages({ frog: 'assets/sprites/frog.png' });
- *     const img = assets.getImage('frog');
+ *     await assets.loadImages({ character: 'assets/sprites/character.png' });
+ *     const image = assets.getImage('character');
  *
  * Paths are relative to index.html, not to this file.
  */
 export class AssetLoader {
+  /** Create an empty image cache. */
   constructor() {
     this._images = new Map();
   }

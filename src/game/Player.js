@@ -1,6 +1,6 @@
 import { GameObject } from '../engine/GameObject.js';
 import { Sprite } from '../engine/Sprite.js';
-import { COLS, GOAL_ROW, KEYS, PLAYER, START_ROW, TILE_SIZE } from './config.js';
+import { COLS, GOAL_ROW, OPTIONS, PLAYER, START_ROW, TILE_SIZE } from './config.js';
 import { SoundEffects } from './SoundEffects.js';
 
 // Frame numbers inside the frog sprite strip (frog.png).
@@ -43,6 +43,7 @@ export class Player extends GameObject {
       sprite: new Sprite(image, { frameWidth: image.height, frameHeight: image.height }),
     });
     this.input = input;
+    this.controlScheme = OPTIONS.defaultControlScheme;
     this.soundEffects = new SoundEffects();
     this.reset();
   }
@@ -60,6 +61,7 @@ export class Player extends GameObject {
     this.sprite.setFrame(FRAME.IDLE);
   }
 
+  /** Whether the frog is between grid tiles. */
   get isHopping() {
     return this._hop !== null;
   }
@@ -72,6 +74,10 @@ export class Player extends GameObject {
     this.sprite.setFrame(FRAME.DEAD);
   }
 
+  /**
+   * Read movement input and advance the current hop.
+   * @param {number} dt Seconds elapsed.
+   */
   update(dt) {
     if (this.dead) return;
 
@@ -85,6 +91,10 @@ export class Player extends GameObject {
     }
   }
 
+  /**
+   * Draw the frog in its current position and facing.
+   * @param {CanvasRenderingContext2D} ctx
+   */
   render(ctx) {
     this.sprite.draw(ctx, this.x, this.y, this.width, this.height, {
       rotation: DIRECTIONS[this.facing].angle,
@@ -95,8 +105,11 @@ export class Player extends GameObject {
 
   /** Which direction key was tapped this frame, if any. */
   _readDirection() {
+    const controls = this.controlScheme === 'WASD'
+      ? { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' }
+      : { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
     for (const name of Object.keys(DIRECTIONS)) {
-      if (this.input.wasPressed(...KEYS[name])) return name;
+      if (this.input.wasPressed(controls[name])) return name;
     }
     return null;
   }

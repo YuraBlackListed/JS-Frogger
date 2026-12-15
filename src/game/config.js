@@ -32,11 +32,29 @@ export const KEYS = {
   left: ['ArrowLeft', 'KeyA'],
   right: ['ArrowRight', 'KeyD'],
   pause: ['KeyP', 'Escape'],
-  restart: ['Enter'],
   debug: ['KeyH'],
-  restart:['Enter'],
+  restart: ['Enter'],
   start: ['Enter', 'Space'],
+};
 
+/** Player-adjustable audio and movement settings. */
+export const OPTIONS = {
+  defaultVolume: 100,
+  minVolume: 0,
+  maxVolume: 100,
+  volumeStep: 10,
+  defaultControlScheme: 'ARROWKEYS',
+};
+
+/** Base gain for music and individual sound effects, before the user setting. */
+export const AUDIO = {
+  musicBaseVolume: 0.3,
+  splatBaseVolume: 0.6,
+  digitalClickBaseVolume: 0.5,
+  gameStartBaseVolume: 0.6,
+  menuSelectionBaseVolume: 0.5,
+  gameOverBaseVolume: 0.6,
+  jumpBaseVolume: 0.5,
 };
 
 // ---- Player ----------------------------------------------------------------
@@ -83,3 +101,53 @@ export const LANES = [
   { row: 8, vehicle: 'carBlue', direction: 1,  speed: 115, count: 3, offset: 110 },
   { row: 9, vehicle: 'taxi',    direction: -1, speed: 95,  count: 3, offset: 0 },
 ];
+
+/** Shared menu hit areas and item positions, in canvas pixels. */
+export const MENU_LAYOUT = {
+  titleY: 112,
+  captionY: 180,
+  firstItemY: 218,
+  captionFirstItemY: 236,
+  itemSpacing: 50,
+  captionItemSpacing: 42,
+  footerY: 402,
+  hintY: 466,
+  clickVerticalTolerance: 25,
+  clickHalfWidth: 200,
+};
+
+/** HUD typography, colors, and drawing measurements. */
+export const HUD_CONFIG = {
+  font: '"Courier New", Courier, monospace',
+  colors: {
+    text: '#f4fbe8',
+    shadow: '#0a140e',
+    selected: '#ffd700',
+    muted: '#b9d6a6',
+    topBar: 'rgba(8, 16, 12, 0.4)',
+    overlay: 'rgba(8, 16, 12, 0.72)',
+  },
+  textShadowOffset: 2,
+  topBarTextSize: 20,
+  leftPadding: 14,
+  lifeIconSize: 28,
+  lifeIconGap: 4,
+  debugLeft: 10,
+  debugBottom: 12,
+  debugTextSize: 14,
+  bannerTextSize: 44,
+  overlayTitleSize: 52,
+  overlayTitleOffset: -16,
+  overlaySubtitleSize: 20,
+  overlaySubtitleOffset: 36,
+  overlayHintSize: 16,
+  overlayHintOffset: 90,
+  overlayOptionSize: 20,
+  overlayOptionOffset: 130,
+  menuTitleSize: 48,
+  menuCaptionSize: 17,
+  menuItemSize: 26,
+  menuCaptionItemSize: 21,
+  menuFooterSize: 18,
+  menuHintSize: 13,
+};

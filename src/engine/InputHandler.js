@@ -36,7 +36,7 @@ export class InputHandler {
     this._onKeyUp = (event) => this._down.delete(event.code);
 
     // If the window loses focus we never receive keyup, so keys would stay
-    // "stuck". Clearing everything on blur avoids a frog that runs away.
+    // "stuck". Clearing everything on blur avoids a character that keeps moving.
     this._onBlur = () => {
       this._down.clear();
       this._pressed.clear();

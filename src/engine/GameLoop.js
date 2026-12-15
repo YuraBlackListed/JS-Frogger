@@ -35,6 +35,7 @@ export class GameLoop {
     this._tick = this._tick.bind(this); // keep `this` correct inside requestAnimationFrame
   }
 
+  /** Start requesting animation frames. Does nothing if already running. */
   start() {
     if (this.running) return;
     this.running = true;
@@ -42,6 +43,7 @@ export class GameLoop {
     this._rafId = requestAnimationFrame(this._tick);
   }
 
+  /** Stop requesting animation frames. */
   stop() {
     this.running = false;
     cancelAnimationFrame(this._rafId);

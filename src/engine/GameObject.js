@@ -57,7 +57,7 @@ export class GameObject {
     };
   }
 
-  /** Draws the collision box. Toggled with the H key in the Frogger game. */
+  /** Draws the collision box for debugging. */
   renderDebug(ctx) {
     const b = this.getBounds();
     ctx.save();

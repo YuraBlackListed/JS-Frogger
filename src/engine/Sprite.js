@@ -2,8 +2,7 @@
  * Sprite
  * ---------------------------------------------------------------------------
  * Wraps an Image and knows how to draw it. Handles:
- *   - sprite SHEETS: several equally sized frames laid out in one horizontal
- *     strip (frog.png is 3 frames: idle | hop | dead)
+ *   - sprite sheets: equally sized frames laid out in one horizontal strip
  *   - optional automatic frame animation (fps > 0)
  *   - flipping and rotating when drawing
  *

@@ -30,11 +30,19 @@ export class Vehicle extends GameObject {
     this.speed = speed;
   }
 
+  /**
+   * Move the vehicle and wrap it at the canvas edge.
+   * @param {number} dt Seconds elapsed.
+   */
   update(dt) {
     this.x += this.direction * this.speed * dt;
     this._wrap();
   }
 
+  /**
+   * Draw the vehicle, mirroring it when it drives left.
+   * @param {CanvasRenderingContext2D} ctx
+   */
   render(ctx) {
     // Artwork faces right, so mirror it for vehicles driving left.
     this.sprite.draw(ctx, this.x, this.y, this.width, this.height, {

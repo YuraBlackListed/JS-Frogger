@@ -2,7 +2,16 @@ import { findCollision } from '../engine/Collision.js';
 import { GameLoop } from '../engine/GameLoop.js';
 import { InputHandler } from '../engine/InputHandler.js';
 import { Background } from './Background.js';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, GOAL_ROW, KEYS, LANES, RULES } from './config.js';
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  GOAL_ROW,
+  KEYS,
+  LANES,
+  MENU_LAYOUT,
+  OPTIONS,
+  RULES,
+} from './config.js';
 import { Hud } from './Hud.js';
 import { Lane } from './Lane.js';
 import { Player } from './Player.js';
@@ -10,7 +19,9 @@ import { Music } from './Music.js';
 
 /** The game is always in exactly one of these states. */
 const State = Object.freeze({
-  TITLE:'title',
+  TITLE: 'title',
+  OPTIONS: 'options',
+  CREDITS: 'credits',
   PLAYING: 'playing',
   DYING: 'dying',       // splat is showing, traffic keeps moving
   PAUSED: 'paused',
@@ -32,13 +43,16 @@ const State = Object.freeze({
 export class Game {
   /**
    * @param {HTMLCanvasElement} canvas
-   * @param {import('../engine/AssetLoader.js').AssetLoader} assets  Already loaded.
+   * @param {Array<{name: string, assets: import('../engine/AssetLoader.js').AssetLoader}>} themes
+   *        Loaded graphics assets, grouped by selectable theme.
    */
   constructor(canvas, themes) {
+    this.canvas = canvas;
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
     this.ctx = canvas.getContext('2d');
     this.ctx.imageSmoothingEnabled = false; // crisp pixel art
+    this.canvas.addEventListener?.('click', (event) => this._handleMenuClick(event));
 
     // Engine systems
     this.input = new InputHandler();
@@ -50,8 +64,15 @@ export class Game {
     // Graphic themes: [{ name, assets }], chosen on the start screen
     this.themes = themes;
     this.themeIndex = 0;
+    this.menuSelection = 0;
+    this.pauseSelection = 0;
+    this.optionsSelection = 0;
+    this.soundEffectsVolume = OPTIONS.defaultVolume;
+    this.musicVolume = OPTIONS.defaultVolume;
+    this.controlScheme = OPTIONS.defaultControlScheme;
     this.music = new Music();
-
+    this.music.setMusicVolume(this.musicVolume);
+    this.music.setSoundEffectsVolume(this.soundEffectsVolume);
 
     window.addEventListener('keydown', () => {
       this.music.play(this.themes[this.themeIndex].name);
@@ -68,6 +89,8 @@ export class Game {
     this.background = new Background(assets);
     this.hud = new Hud(assets.getImage('frog'));
     this.player = new Player({ image: assets.getImage('frog'), input: this.input });
+    this.player.controlScheme = this.controlScheme;
+    this.player.soundEffects.setVolume(this.soundEffectsVolume);
     this.lanes = LANES.map((definition) => new Lane(definition, assets));
     this.vehicles = this.lanes.flatMap((lane) => lane.vehicles); // flat list for collision checks
   }
@@ -81,12 +104,14 @@ export class Game {
     this.state = State.TITLE;
     this.music.play(this.themes[this.themeIndex].name);
   }
+  /** Start the animation loop. */
   start() {
     this.loop.start();
   }
 
   // ---- state management ------------------------------------------------------
 
+  /** Reset score, lives, difficulty, and the current round. */
   newGame() {
     this.score = 0;
     this.lives = RULES.lives;
@@ -110,6 +135,10 @@ export class Game {
 
   // ---- update ----------------------------------------------------------------
 
+  /**
+   * Advance the state machine by `dt` seconds.
+   * @param {number} dt Time since the previous frame, in seconds.
+   */
   update(dt) {
     this._step(dt);
     this.input.endFrame(); // always last: forget this frame's "just pressed" keys
@@ -126,16 +155,45 @@ export class Game {
     switch (this.state) {
       case State.TITLE:
         for (const lane of this.lanes) lane.update(dt); // cars drive behind the title
-        if (this.input.wasPressed(...KEYS.left)) this._changeTheme(-1);
-        if (this.input.wasPressed(...KEYS.right)) this._changeTheme(1);
-        if (this.input.wasPressed(...KEYS.start)) this.state = State.PLAYING;
+        this._playMenuSelectionForArrowKey();
+        const titleItemCount = this._overlay().items.length;
+        if (this.menuSelection === 0 && this.input.wasPressed('ArrowLeft')) this._changeTheme(-1);
+        if (this.menuSelection === 0 && this.input.wasPressed('ArrowRight')) this._changeTheme(1);
+        if (this.input.wasPressed('ArrowUp')) {
+          this.menuSelection = (this.menuSelection + titleItemCount - 1) % titleItemCount;
+        } else if (this.input.wasPressed('ArrowDown')) {
+          this.menuSelection = (this.menuSelection + 1) % titleItemCount;
+        }
+        if (this.input.wasPressed(...KEYS.start)) {
+          this._activateMenuSelection();
+        }
+        return;
+      case State.OPTIONS:
+        for (const lane of this.lanes) lane.update(dt);
+        this._updateOptions();
+        return;
+      case State.CREDITS:
+        for (const lane of this.lanes) lane.update(dt);
+        if (this.input.wasPressed(...KEYS.pause) || this.input.wasPressed(...KEYS.start)) {
+          this.music.playDigitalClick();
+          this.state = State.TITLE;
+        }
         return;
       case State.PLAYING:
         return this._updatePlaying(dt);
       case State.DYING:
         return this._updateDying(dt);
       case State.PAUSED:
-        if (this.input.wasPressed(...KEYS.pause)) this.state = State.PLAYING;
+        this._playMenuSelectionForArrowKey();
+        const pauseItemCount = this._overlay().items.length;
+        if (this.input.wasPressed('ArrowUp')) {
+          this.pauseSelection = (this.pauseSelection + pauseItemCount - 1) % pauseItemCount;
+        } else if (this.input.wasPressed('ArrowDown')) {
+          this.pauseSelection = (this.pauseSelection + 1) % pauseItemCount;
+        }
+        if (this.input.wasPressed(...KEYS.start)) {
+          this._activatePauseSelection();
+        }
         return;
       case State.GAME_OVER:
         if (this.input.wasPressed(...KEYS.restart)) {
@@ -147,8 +205,112 @@ export class Game {
     }
   }
 
+  _updateOptions() {
+    if (this.input.wasPressed(...KEYS.pause)) {
+      this.music.playDigitalClick();
+      this.state = State.TITLE;
+      return;
+    }
+
+    this._playMenuSelectionForArrowKey();
+
+    const optionCount = this._overlay().items.length;
+    if (this.input.wasPressed(...KEYS.up)) {
+      this.optionsSelection = (this.optionsSelection + optionCount - 1) % optionCount;
+    } else if (this.input.wasPressed(...KEYS.down)) {
+      this.optionsSelection = (this.optionsSelection + 1) % optionCount;
+    }
+
+    if (this.optionsSelection === 0 || this.optionsSelection === 1) {
+      const step = this.input.wasPressed(...KEYS.left) ? -OPTIONS.volumeStep :
+        this.input.wasPressed(...KEYS.right) ? OPTIONS.volumeStep : 0;
+      if (step) {
+        if (this.optionsSelection === 0) {
+          this.soundEffectsVolume = Math.max(OPTIONS.minVolume,
+            Math.min(OPTIONS.maxVolume, this.soundEffectsVolume + step));
+          this.music.setSoundEffectsVolume(this.soundEffectsVolume);
+          this.player.soundEffects.setVolume(this.soundEffectsVolume);
+        } else {
+          this.musicVolume = Math.max(OPTIONS.minVolume,
+            Math.min(OPTIONS.maxVolume, this.musicVolume + step));
+          this.music.setMusicVolume(this.musicVolume);
+        }
+      }
+    } else if (this.optionsSelection === 2) {
+      if (this.input.wasPressed(...KEYS.left) || this.input.wasPressed(...KEYS.right) ||
+          this.input.wasPressed(...KEYS.start)) {
+        this.controlScheme = this.controlScheme === 'ARROWKEYS' ? 'WASD' : 'ARROWKEYS';
+        this.player.controlScheme = this.controlScheme;
+        const controlLabel = document.getElementById?.('control-scheme');
+        if (controlLabel) controlLabel.textContent = this.controlScheme;
+      }
+    } else if (this.optionsSelection === 3 && this.input.wasPressed(...KEYS.start)) {
+      this.music.playDigitalClick();
+      this.state = State.TITLE;
+    }
+  }
+
+  _setGameHelpVisible(visible) {
+    const gameHelp = document.getElementById?.('game-help');
+    if (gameHelp) gameHelp.hidden = !visible;
+  }
+
+  _playMenuSelectionForArrowKey() {
+    if (this.input.wasPressed('ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight')) {
+      this.music.playMenuSelection();
+    }
+  }
+
+  _handleMenuClick(event) {
+    if (this.state !== State.TITLE && this.state !== State.PAUSED) return;
+
+    const bounds = this.canvas.getBoundingClientRect?.();
+    if (!bounds?.width || !bounds?.height) return;
+
+    const x = (event.clientX - bounds.left) * CANVAS_WIDTH / bounds.width;
+    const y = (event.clientY - bounds.top) * CANVAS_HEIGHT / bounds.height;
+    const selection = Math.round((y - MENU_LAYOUT.firstItemY) / MENU_LAYOUT.itemSpacing);
+    const itemCount = this._overlay().items.length;
+    const itemY = MENU_LAYOUT.firstItemY + selection * MENU_LAYOUT.itemSpacing;
+    if (selection < 0 || selection >= itemCount ||
+        Math.abs(y - itemY) > MENU_LAYOUT.clickVerticalTolerance ||
+        Math.abs(x - CANVAS_WIDTH / 2) > MENU_LAYOUT.clickHalfWidth) return;
+
+    if (this.state === State.TITLE) {
+      this.menuSelection = selection;
+      this._activateMenuSelection();
+    } else {
+      this.pauseSelection = selection;
+      this._activatePauseSelection();
+    }
+  }
+
+  _activateMenuSelection() {
+    if (this.menuSelection === 0) {
+      this.music.playGameStart();
+      this.newGame();
+      this._setGameHelpVisible(true);
+    } else {
+      this.music.playDigitalClick();
+      this.state = this.menuSelection === 1 ? State.OPTIONS : State.CREDITS;
+    }
+  }
+
+  _activatePauseSelection() {
+    this.music.playDigitalClick();
+    if (this.pauseSelection === 0) {
+      this.state = State.PLAYING;
+    } else {
+      this.newGame();
+      this.menuSelection = 0;
+      this.state = State.TITLE;
+      this._setGameHelpVisible(false);
+    }
+  }
+
   _updatePlaying(dt) {
     if (this.input.wasPressed(...KEYS.pause)) {
+      this.pauseSelection = 0;
       this.state = State.PAUSED;
       return;
     }
@@ -207,6 +369,7 @@ export class Game {
 
   // ---- render ----------------------------------------------------------------
 
+  /** Draw the current world and its HUD. */
   render() {
     const ctx = this.ctx;
 
@@ -232,14 +395,44 @@ export class Game {
   _overlay() {
     if (this.state === State.TITLE) {
       return {
+        type: 'menu',
         title: 'FROGGER',
-        subtitle: 'Press Enter to start',
-        hint: 'Dodge the cars and help the frog reach the other side',
-        option: `Theme: ◄ ${this.themes[this.themeIndex].name} ►`,
+        items: [`PLAY ${this.themes[this.themeIndex].name.toUpperCase()}`, 'OPTIONS', 'CREDITS'],
+        selected: this.menuSelection,
+        hint: 'UP / DOWN: SELECT     LEFT / RIGHT: CHANGE MODE     ENTER: CONFIRM',
+      };
+    }
+    if (this.state === State.OPTIONS) {
+      return {
+        type: 'menu',
+        title: 'OPTIONS',
+        items: [
+          `SOUND EFFECTS: ${this.soundEffectsVolume}%`,
+          `MUSIC: ${this.musicVolume}%`,
+          `CONTROLS: ${this.controlScheme}`,
+          'BACK',
+        ],
+        selected: this.optionsSelection,
+        hint: 'LEFT / RIGHT: ADJUST     ENTER: TOGGLE / SELECT',
+      };
+    }
+    if (this.state === State.CREDITS) {
+      return {
+        type: 'menu',
+        title: 'CREDITS',
+        caption: 'Game was made by the following developers:',
+        items: ['Yurii Salabai', 'Alina Martyrosian', 'Ammar Bayoun', 'Yusuf Can Erciyas'],
+        hint: 'ENTER OR ESC: BACK',
       };
     }
     if (this.state === State.PAUSED) {
-      return { title: 'PAUSED', subtitle: 'Press P to keep hopping' };
+      return {
+        type: 'menu',
+        title: 'PAUSED',
+        items: ['CONTINUE HOPPING', 'BACK TO MENU'],
+        selected: this.pauseSelection,
+        hint: 'UP / DOWN: SELECT     ENTER: CONFIRM',
+      };
     }
     if (this.state === State.GAME_OVER) {
       return { title: 'GAME OVER', subtitle: `Score ${this.score}. Press Enter to play again` };

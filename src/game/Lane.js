@@ -47,10 +47,18 @@ export class Lane {
     for (const vehicle of this.vehicles) vehicle.speed = this.definition.speed * multiplier;
   }
 
+  /**
+   * Advance every vehicle in the lane.
+   * @param {number} dt Seconds elapsed.
+   */
   update(dt) {
     for (const vehicle of this.vehicles) vehicle.update(dt);
   }
 
+  /**
+   * Draw every vehicle in the lane.
+   * @param {CanvasRenderingContext2D} ctx
+   */
   render(ctx) {
     for (const vehicle of this.vehicles) vehicle.render(ctx);
   }

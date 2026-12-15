@@ -6,24 +6,27 @@ No build step, no dependencies, no framework.
 ## Run it
 
 The code uses ES modules, which browsers refuse to load from `file://`.
-Serve the folder over http instead. Any of these works:
+Serve the folder over http instead. Python's built-in server requires no
+project dependencies or build step:
 
 ```bash
 python3 -m http.server 8000     # then open http://localhost:8000
 # or
-npm start                       # uses `npx serve`, no install needed
-# or
-# VS Code: install "Live Server", right-click index.html -> Open with Live Server
+npm start                       # same server, through the package script
 ```
 
-**Controls:** arrow keys or WASD to hop, `P` pause, `H` show hitboxes and FPS, `Enter` restart after game over.
+**Controls:** choose arrow keys or WASD in Options to hop, arrow keys navigate
+menus, `P` pauses, `H` shows hitboxes and FPS, and `Enter` restarts after game over.
 
 ## Folder structure
 
 ```
 frogger/
 ├── index.html                 Page + <canvas>, loads src/main.js
-├── assets/sprites/            PNG art (sprite strips and 16px tiles)
+├── package.json               Dependency-free start and test scripts
+├── assets/
+│   ├── sprites/               PNG art (sprite strips and 16px tiles)
+│   └── audio/                 Music and sound effects
 ├── tools/generate_sprites.py  Regenerates the placeholder art (needs Pillow)
 └── src/
     ├── main.js                Entry point: load assets, create Game, start
@@ -34,15 +37,18 @@ frogger/
     │   ├── Sprite.js          Draws images/sprite strips, flip and rotate
     │   ├── AssetLoader.js     Loads images before the game starts
     │   └── Collision.js       AABB rectangle overlap tests
-    └── game/                  FROGGER-SPECIFIC logic
-        ├── config.js          Grid size, keys, speeds, lane layout, rules
-        ├── assets.js          Image manifest (name -> file)
-        ├── Game.js            Rules + state machine (the "conductor")
-        ├── Player.js          Frog: grid hops, input buffer, death
-        ├── Vehicle.js         Moving vehicle with wrap-around
-        ├── Lane.js            Builds and updates one lane of traffic
-        ├── Background.js      Pre-renders the tile map once
-        └── Hud.js             Score, lives, level, overlays
+    ├── game/                  FROGGER-SPECIFIC logic
+    │   ├── config.js          Grid, rules, audio, options, and display tunables
+    │   ├── assets.js          Image manifest (name -> file)
+    │   ├── Game.js            Rules + state machine (the "conductor")
+    │   ├── Player.js          Frog: grid hops, input buffer, death
+    │   ├── Vehicle.js         Moving vehicle with wrap-around
+    │   ├── Lane.js            Builds and updates one lane of traffic
+    │   ├── Background.js      Pre-renders the tile map once
+    │   ├── Hud.js             Score, lives, level, overlays
+    │   ├── Music.js           Theme music and shared game sound effects
+    │   └── SoundEffects.js    Player-specific sound effects
+    └── game-menu.test.js      Node built-in regression tests
 ```
 
 ### The one rule
@@ -109,13 +115,14 @@ and `ROW_TILES`.
    (`Player` will need to track `x` without snapping to a tile while riding.)
 
 **Add sound**
-Create `src/engine/AudioManager.js` (load and play `Audio` objects by name),
-then call it from `Game` on hop, death and level complete. Browsers only allow
-audio after a user gesture, so start it from the first key press.
+Frogger-specific audio belongs in `src/game/Music.js` or
+`src/game/SoundEffects.js`; only a reusable audio abstraction needed by other
+games belongs in `src/engine/`. Browsers only allow audio after a user gesture,
+so start playback from an input event.
 
 **Add a title screen / more states**
-`Game.js` already has a small state machine (`State.PLAYING`, `DYING`,
-`PAUSED`, `GAME_OVER`). Add a state, handle it in `_step()` and `_overlay()`.
+`Game.js` already has a state machine for the title, options, credits, gameplay,
+pause, and game-over screens. Add a state, handle it in `_step()` and `_overlay()`.
 If it grows, split states into their own classes under `src/game/states/`.
 
 **Add a new engine feature**
